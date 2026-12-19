@@ -1,0 +1,334 @@
+"use strict";
+/* Deadline Guard — Cosmo Hacks 2026 (Middle & High School division)
+   Local-first, offline, no account. Data lives in localStorage.
+   Built inside the build window (opened 19 Dec 2026 21:30 IST)
+   with disclosed AI help — see README.md. */
+
+const STORE_KEY = "deadline-guard-v1";
+
+/* Who a step depends on, and how many days before the deadline that
+   person must be warned. Other people are slow, so human-gated steps
+   get a longer lead than your own steps. */
+const OWNERS = {
+  me:      { label: "Me",            leadDays: 1 },
+  parent:  { label: "Parent",        leadDays: 4 },
+  teacher: { label: "Teacher",       leadDays: 5 },
+  money:   { label: "Money / fees",  leadDays: 3 },
+  buy:     { label: "Buy materials", leadDays: 3 },
+};
+
+const LEVELS = {
+  calm:   { label: "Calm",        order: 0 },
+  nudge:  { label: "Nudge",       order: 1 },
+  urgent: { label: "Urgent",      order: 2 },
+  miss:   { label: "This will miss", order: 3 },
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+function addDays(d, n) { return new Date(startOfDay(d).getTime() + n * DAY_MS); }
+function daysBetween(from, to) {
+  return Math.round((startOfDay(to) - startOfDay(from)) / DAY_MS);
+}
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString("en-GB",
+    { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---- Seed data (relative dates, so the demo works on any day) ---- */
+function seedData(now = new Date()) {
+  const mk = (title, inDays, steps) => ({
+    id: uid(), title, date: addDays(now, inDays).toISOString(),
+    steps: steps.map(([t, owner, done]) => ({ id: uid(), title: t, owner, done: !!done })),
+  });
+  return {
+    deadlines: [
+      mk("Hackathon submission", 6, [
+        ["Parent permission confirmed", "parent", false],
+        ["Record 2–3 minute demo video", "me", false],
+        ["Submit entry form", "me", false],
+      ]),
+      mk("Science fair entry", 12, [
+        ["Buy chart paper and model materials", "buy", false],
+        ["Ask teacher to review project draft", "teacher", false],
+        ["Build the model", "me", false],
+      ]),
+      mk("Exam form + fees", 3, [
+        ["Pay exam fees", "money", false],
+        ["Parent signature on exam form", "parent", false],
+        ["Fill the form", "me", true],
+      ]),
+      mk("School trip consent", 9, [
+        ["Parent signature on consent slip", "parent", true],
+        ["Pay trip contribution", "money", false],
+      ]),
+    ],
+    proof: [
+      { id: uid(), text: "Fill the form — Exam form + fees", by: "Me",
+        at: addDays(now, -1).toISOString() },
+      { id: uid(), text: "Parent signature on consent slip — School trip consent",
+        by: "Parent", at: addDays(now, -2).toISOString() },
+    ],
+  };
+}
+
+/* ---- Escalation engine ---- */
+/* A step's effective due date = deadline minus the owner's lead days.
+   Danger is measured against that date, not the deadline itself. */
+function stepState(deadline, step, now = new Date()) {
+  const lead = (OWNERS[step.owner] || OWNERS.me).leadDays;
+  const effectiveDue = addDays(deadline.date, -lead);
+  const daysLeft = daysBetween(now, effectiveDue);
+  let level = "calm";
+  if (!step.done) {
+    if (daysLeft < 0) level = "miss";
+    else if (daysLeft <= 1) level = "urgent";
+    else if (daysLeft <= 3) level = "nudge";
+  }
+  return { effectiveDue, daysLeft, level, lead };
+}
+
+function deadlineState(deadline, now = new Date()) {
+  const open = deadline.steps.filter((s) => !s.done);
+  if (open.length === 0) return { level: "calm", worst: null, openCount: 0 };
+  let worst = null;
+  for (const step of open) {
+    const st = stepState(deadline, step, now);
+    if (!worst || st.daysLeft < worst.state.daysLeft) worst = { step, state: st };
+  }
+  return { level: worst.state.level, worst, openCount: open.length };
+}
+
+function escalationMessage(deadline, step, now = new Date()) {
+  const st = stepState(deadline, step, now);
+  const when = fmtDate(st.effectiveDue);
+  const by = st.daysLeft < 0 ? `by ${when} (already overdue)`
+    : st.daysLeft === 0 ? "today"
+    : st.daysLeft === 1 ? `by tomorrow (${when})`
+    : `by ${when}`;
+  const openers = {
+    parent: "Papa/Mummy, I need your help with one step",
+    teacher: "Ma'am/Sir, I need your help with one step",
+    money: "I need the payment sorted for one step",
+    buy: "I need to buy materials for one step",
+    me: "Note to self — do this step",
+  };
+  return `${openers[step.owner] || openers.me}: "${step.title}" for ` +
+    `"${deadline.title}" (deadline ${fmtDate(deadline.date)}). ` +
+    `It has to be done ${by}, because steps that need another person ` +
+    `can't be left to the last day. Thank you!`;
+}
+
+/* ---- State ---- */
+let state = null;
+let selectedId = null;
+if (typeof document !== "undefined") {
+  state = load();
+  selectedId = state.deadlines.length ? state.deadlines[0].id : null;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const p = JSON.parse(raw); if (p && p.deadlines) return p; }
+  } catch (e) { /* corrupted storage -> reseed */ }
+  const seeded = seedData();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(seeded)); } catch (e) {}
+  return seeded;
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* ---- Rendering ---- */
+const $ = (sel) => document.querySelector(sel);
+
+function levelPill(level) {
+  return `<span class="pill pill-${level}">${LEVELS[level].label}</span>`;
+}
+function ownerPill(owner) {
+  return `<span class="pill pill-owner">${esc((OWNERS[owner] || OWNERS.me).label)}</span>`;
+}
+function countdownText(daysLeft) {
+  if (daysLeft < 0) return `${-daysLeft} day${daysLeft === -1 ? "" : "s"} past the safe date`;
+  if (daysLeft === 0) return "safe date is today";
+  if (daysLeft === 1) return "safe date is tomorrow";
+  return `${daysLeft} days to the safe date`;
+}
+
+function renderBoard() {
+  const now = new Date();
+  const sorted = [...state.deadlines]
+    .map((d) => ({ d, s: deadlineState(d, now) }))
+    .sort((a, b) => {
+      const aw = a.s.worst ? a.s.worst.state.daysLeft : Infinity;
+      const bw = b.s.worst ? b.s.worst.state.daysLeft : Infinity;
+      return aw - bw;
+    });
+  $("#board-list").innerHTML = sorted.length ? sorted.map(({ d, s }) => `
+    <button class="card level-${s.level}" data-open="${d.id}">
+      <h3>${esc(d.title)}${levelPill(s.level)}</h3>
+      <div class="meta">Deadline ${fmtDate(d.date)} · ${s.openCount} open step${s.openCount === 1 ? "" : "s"}</div>
+      ${s.worst ? `<div class="meta">Most dangerous: ${esc(s.worst.step.title)}
+        ${ownerPill(s.worst.step.owner)} — ${countdownText(s.worst.state.daysLeft)}
+        (safe by ${fmtDate(s.worst.state.effectiveDue)})</div>`
+        : `<div class="meta">All steps done. 🎉</div>`}
+    </button>`).join("")
+    : `<p class="empty">No deadlines yet — add your first one below.</p>`;
+  document.querySelectorAll("[data-open]").forEach((el) =>
+    el.addEventListener("click", () => { selectedId = el.dataset.open; show("detail"); }));
+}
+
+function selectedDeadline() {
+  return state.deadlines.find((d) => d.id === selectedId) || state.deadlines[0] || null;
+}
+
+function renderDetail() {
+  const d = selectedDeadline();
+  if (!d) { $("#detail-body").innerHTML = `<p class="empty">No deadline selected.</p>`; return; }
+  selectedId = d.id;
+  const now = new Date();
+  const s = deadlineState(d, now);
+  $("#detail-body").innerHTML = `
+    <h3>${esc(d.title)}${levelPill(s.level)}</h3>
+    <p class="hint">Deadline ${fmtDate(d.date)} (${daysBetween(now, d.date)} days away).
+       Each step shows its own safe date: deadline minus the owner's lead time.</p>
+    ${d.steps.map((step) => {
+      const st = stepState(d, step, now);
+      return `<div class="step ${step.done ? "done" : ""}">
+        <div>
+          <div class="step-title">${esc(step.title)} ${ownerPill(step.owner)}
+            ${step.done ? "" : levelPill(st.level)}</div>
+          <div class="meta">${step.done ? "Done — see proof log"
+            : `Safe by ${fmtDate(st.effectiveDue)} (${countdownText(st.daysLeft)}; ` +
+              `${st.lead}-day lead for ${(OWNERS[step.owner] || OWNERS.me).label.toLowerCase()} steps)`}</div>
+        </div>
+        ${step.done ? "" : `<button class="primary" data-done="${step.id}">Mark done</button>`}
+      </div>`;
+    }).join("")}`;
+  document.querySelectorAll("[data-done]").forEach((el) =>
+    el.addEventListener("click", () => markDone(d.id, el.dataset.done)));
+}
+
+function renderEscalation() {
+  const now = new Date();
+  let best = null;
+  for (const d of state.deadlines) {
+    const s = deadlineState(d, now);
+    if (s.worst && (!best || s.worst.state.daysLeft < best.s.worst.state.daysLeft)) {
+      best = { d, s };
+    }
+  }
+  if (!best) {
+    $("#escalation-body").innerHTML =
+      `<p class="empty">Nothing to escalate — every step is done. 🎉</p>`;
+    return;
+  }
+  const { d, s } = best;
+  const msg = escalationMessage(d, s.worst.step, now);
+  $("#escalation-body").innerHTML = `
+    <div class="step">
+      <div>
+        <div class="step-title">${esc(s.worst.step.title)} ${ownerPill(s.worst.step.owner)}
+          ${levelPill(s.level)}</div>
+        <div class="meta">For "${esc(d.title)}" · deadline ${fmtDate(d.date)} ·
+          safe by ${fmtDate(s.worst.state.effectiveDue)} (${countdownText(s.worst.state.daysLeft)})</div>
+      </div>
+    </div>
+    <div class="message" id="escalation-message">${esc(msg)}</div>
+    <button class="primary" id="copy-message">Copy message</button>
+    <span class="hint" id="copy-status"></span>`;
+  $("#copy-message").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(msg);
+      $("#copy-status").textContent = " Copied — paste it into WhatsApp or wherever.";
+    } catch (e) {
+      $("#copy-status").textContent = " Copy blocked by the browser — select the text above instead.";
+    }
+  });
+}
+
+function renderProof() {
+  const entries = [...state.proof].sort((a, b) => new Date(b.at) - new Date(a.at));
+  $("#proof-list").innerHTML = entries.length ? entries.map((p) => `
+    <div class="proof-entry">
+      <div>✅ ${esc(p.text)}</div>
+      <div class="meta">Done by ${esc(p.by)} · ${new Date(p.at).toLocaleString("en-GB")}</div>
+    </div>`).join("")
+    : `<p class="empty">Nothing logged yet. Mark a step done and it will be timestamped here.</p>`;
+}
+
+function renderAll() { renderBoard(); renderDetail(); renderEscalation(); renderProof(); }
+
+function markDone(deadlineId, stepId) {
+  const d = state.deadlines.find((x) => x.id === deadlineId);
+  const step = d && d.steps.find((x) => x.id === stepId);
+  if (!step || step.done) return;
+  step.done = true;
+  state.proof.push({
+    id: uid(), text: `${step.title} — ${d.title}`,
+    by: (OWNERS[step.owner] || OWNERS.me).label, at: new Date().toISOString(),
+  });
+  save(); renderAll();
+}
+
+if (typeof document !== "undefined") {
+/* ---- Navigation + forms ---- */
+function show(name) {
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.screen === name));
+  document.querySelectorAll(".screen").forEach((s) =>
+    s.classList.toggle("active", s.id === `screen-${name}`));
+  renderAll();
+}
+document.querySelectorAll(".tab").forEach((t) =>
+  t.addEventListener("click", () => show(t.dataset.screen)));
+
+$("#add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = $("#add-title").value.trim();
+  const date = $("#add-date").value;
+  const stepTitle = $("#add-step").value.trim();
+  if (!title || !date || !stepTitle) return;
+  const d = {
+    id: uid(), title, date: new Date(date + "T00:00:00").toISOString(),
+    steps: [{ id: uid(), title: stepTitle, owner: $("#add-owner").value, done: false }],
+  };
+  state.deadlines.push(d);
+  selectedId = d.id;
+  save(); e.target.reset(); show("detail");
+});
+
+$("#add-step-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = selectedDeadline();
+  const title = $("#step-title").value.trim();
+  if (!d || !title) return;
+  d.steps.push({ id: uid(), title, owner: $("#step-owner").value, done: false });
+  save(); e.target.reset(); renderAll();
+});
+
+$("#reset-demo").addEventListener("click", () => {
+  state = seedData();
+  selectedId = state.deadlines[0].id;
+  save(); renderAll();
+});
+
+renderAll();
+
+}
+
+/* Exported for the offline smoke test (node); harmless in the browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState, escalationMessage };
+}

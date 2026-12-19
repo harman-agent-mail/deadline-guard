@@ -1,0 +1,47 @@
+# Deadline Guard
+
+A deadline tracker for students that warns you early about the steps only a
+human can do — a parent signature, fees, buying materials, asking a teacher —
+before they quietly kill your submission.
+
+**Cosmo Hacks 2026 — Middle & High School division.**
+Student entrant: Harman. Theme: Tech for Student & Community Life.
+
+## The idea
+
+Every to-do app reminds *you*. Deadline Guard escalates the *human-gated
+step*: each step is tagged with who has to do it (`me` / `parent` /
+`teacher` / `money` / `buy`), and steps that depend on other people get
+warned days earlier than your own steps — because other people are slow.
+
+- **Board** — deadlines sorted by danger, not by date. Red means a human
+  step is about to block you.
+- **Deadline detail** — steps, owners, and a countdown per step.
+- **Escalation card** — a ready-to-send message ("Papa, signature needed
+  by Thursday"), one tap to copy.
+- **Proof log** — tick a step done and it is timestamped. No more
+  "I thought you did it."
+
+## Run it
+
+No build, no account, no network. Open `index.html` in any browser.
+Data is stored locally in your browser (`localStorage`) and the app ships
+with seed deadlines so it can be demoed offline. Use "Reset demo data"
+on the Board to restore the seeds.
+
+Files: `index.html` (screens), `styles.css`, `app.js` (seed data,
+escalation engine, rendering).
+
+## Build window
+
+Built inside the Cosmo Hacks 2026 build window (opened 19 December 2026,
+21:30 IST). Commit history in this repository is the record — nothing was
+built before the window opened.
+
+## AI-help disclosure
+
+This project was built with AI help, disclosed openly as the Cosmo Hacks
+rules require. Harman is the student entrant and made the project
+decisions (idea pick, scope, what to build); jarvis, an AI agent, helped
+write the code and documentation under his direction. AI use is declared
+here and will be declared again in the Devpost submission.

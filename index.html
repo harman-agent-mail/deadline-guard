@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadline Guard — Cosmo Hacks 2026</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>🛡️ Deadline Guard</h1>
+    <p class="tagline">Deadlines don't fail at the deadline. They fail at the step you needed someone else for.</p>
+  </div>
+  <span class="badge">Cosmo Hacks 2026 · Middle &amp; High School</span>
+</header>
+
+<nav class="tabs" aria-label="Screens">
+  <button data-screen="board" class="tab active">1 · Board</button>
+  <button data-screen="detail" class="tab">2 · Deadline detail</button>
+  <button data-screen="escalation" class="tab">3 · Escalation card</button>
+  <button data-screen="proof" class="tab">4 · Proof log</button>
+</nav>
+
+<main>
+  <!-- Screen 1: Board -->
+  <section id="screen-board" class="screen active">
+    <div class="row between">
+      <h2>Board — sorted by danger, not by date</h2>
+      <button id="reset-demo" class="ghost">Reset demo data</button>
+    </div>
+    <p class="hint">Red means a step that needs another human is about to block you.
+       Human steps are warned days earlier than your own steps.</p>
+    <div id="board-list" class="cards"></div>
+
+    <form id="add-form" class="panel">
+      <h3>Add a deadline</h3>
+      <label>Title <input id="add-title" required placeholder="e.g. Science fair entry"></label>
+      <label>Deadline date <input id="add-date" type="date" required></label>
+      <label>First step <input id="add-step" required placeholder="e.g. Parent signature on consent form"></label>
+      <label>Who has to do that step?
+        <select id="add-owner">
+          <option value="me">Me</option>
+          <option value="parent" selected>Parent</option>
+          <option value="teacher">Teacher</option>
+          <option value="money">Money / fees</option>
+          <option value="buy">Buy materials</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">Add deadline</button>
+    </form>
+  </section>
+
+  <!-- Screen 2: Deadline detail -->
+  <section id="screen-detail" class="screen">
+    <h2>Deadline detail</h2>
+    <div id="detail-body"></div>
+    <form id="add-step-form" class="panel">
+      <h3>Add a step to this deadline</h3>
+      <label>Step <input id="step-title" required placeholder="e.g. Ask teacher to review draft"></label>
+      <label>Owner
+        <select id="step-owner">
+          <option value="me">Me</option>
+          <option value="parent">Parent</option>
+          <option value="teacher">Teacher</option>
+          <option value="money">Money / fees</option>
+          <option value="buy">Buy materials</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">Add step</button>
+    </form>
+  </section>
+
+  <!-- Screen 3: Escalation card -->
+  <section id="screen-escalation" class="screen">
+    <h2>Escalation card — send this before it's too late</h2>
+    <p class="hint">The most dangerous open step, with a ready-to-send message.</p>
+    <div id="escalation-body"></div>
+  </section>
+
+  <!-- Screen 4: Proof log -->
+  <section id="screen-proof" class="screen">
+    <h2>Proof log — what got done, when, by whom</h2>
+    <div id="proof-list"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Local-first: works offline, data stays in your browser.
+     Built in the Cosmo Hacks 2026 window with disclosed AI help — see README.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

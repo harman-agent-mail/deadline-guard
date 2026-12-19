@@ -1,0 +1,97 @@
+:root {
+  --bg: #0f172a; --panel: #1e293b; --panel2: #16213a; --text: #e2e8f0;
+  --muted: #94a3b8; --accent: #facc15; --red: #ef4444; --orange: #f97316;
+  --amber: #eab308; --green: #22c55e; --border: #334155;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+.topbar {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 1rem; flex-wrap: wrap; padding: 1.25rem 1.5rem 0.5rem;
+  max-width: 960px; margin: 0 auto;
+}
+h1 { margin: 0; font-size: 1.8rem; }
+.tagline { margin: 0.25rem 0 0; color: var(--muted); max-width: 34rem; }
+.badge {
+  background: var(--panel); border: 1px solid var(--border); color: var(--accent);
+  border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.85rem; white-space: nowrap;
+}
+.tabs {
+  display: flex; gap: 0.5rem; flex-wrap: wrap;
+  max-width: 960px; margin: 1rem auto 0; padding: 0 1.5rem;
+}
+.tab {
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.5rem 1rem; cursor: pointer; font-size: 0.95rem;
+}
+.tab.active { background: var(--accent); color: #111827; border-color: var(--accent); font-weight: 600; }
+main { max-width: 960px; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+.screen { display: none; }
+.screen.active { display: block; }
+.hint { color: var(--muted); }
+.row { display: flex; gap: 1rem; align-items: center; }
+.between { justify-content: space-between; }
+.cards { display: grid; gap: 1rem; margin: 1rem 0; }
+.card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-left: 6px solid var(--green); border-radius: 12px; padding: 1rem 1.25rem;
+  cursor: pointer; text-align: left; width: 100%; color: var(--text); font: inherit;
+}
+.card:hover { background: var(--panel2); }
+.card h3 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.card .meta { color: var(--muted); font-size: 0.92rem; }
+.level-calm { border-left-color: var(--green); }
+.level-nudge { border-left-color: var(--amber); }
+.level-urgent { border-left-color: var(--orange); }
+.level-miss { border-left-color: var(--red); }
+.pill {
+  display: inline-block; border-radius: 999px; padding: 0.1rem 0.6rem;
+  font-size: 0.8rem; font-weight: 600; margin-left: 0.5rem; vertical-align: middle;
+}
+.pill-calm { background: #14532d; color: #bbf7d0; }
+.pill-nudge { background: #713f12; color: #fde68a; }
+.pill-urgent { background: #7c2d12; color: #fed7aa; }
+.pill-miss { background: #7f1d1d; color: #fecaca; }
+.pill-owner { background: #1e3a5f; color: #bfdbfe; margin-left: 0; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  padding: 1rem 1.25rem; margin-top: 1.5rem; display: grid; gap: 0.75rem;
+}
+.panel h3 { margin: 0; }
+label { display: grid; gap: 0.3rem; font-size: 0.95rem; }
+input, select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.55rem 0.7rem; font: inherit;
+}
+button.primary {
+  background: var(--accent); color: #111827; border: 0; border-radius: 8px;
+  padding: 0.6rem 1.1rem; font-weight: 700; cursor: pointer; justify-self: start;
+}
+button.ghost {
+  background: transparent; color: var(--muted); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.45rem 0.9rem; cursor: pointer;
+}
+.step {
+  display: flex; justify-content: space-between; gap: 1rem; align-items: center;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.8rem 1rem; margin: 0.6rem 0; flex-wrap: wrap;
+}
+.step.done { opacity: 0.55; }
+.step.done .step-title { text-decoration: line-through; }
+.step .meta { color: var(--muted); font-size: 0.9rem; }
+.message {
+  background: var(--panel2); border: 1px dashed var(--accent); border-radius: 12px;
+  padding: 1rem 1.25rem; font-size: 1.05rem; margin: 1rem 0;
+}
+.proof-entry {
+  border-left: 4px solid var(--green); background: var(--panel);
+  border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; margin: 0.6rem 0;
+}
+.proof-entry .meta { color: var(--muted); font-size: 0.9rem; }
+.empty { color: var(--muted); padding: 1rem 0; }
+footer { max-width: 960px; margin: 0 auto; padding: 0 1.5rem 2rem; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 600px) { h1 { font-size: 1.45rem; } .topbar, main, .tabs { padding-left: 1rem; padding-right: 1rem; } }
