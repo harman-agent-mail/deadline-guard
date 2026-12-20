@@ -21,6 +21,10 @@ warned days earlier than your own steps — because other people are slow.
   by Thursday"), one tap to copy.
 - **Proof log** — tick a step done and it is timestamped. No more
   "I thought you did it."
+- **Auto-tagging** — type "parent signature" or "pay fees" and the step
+  is tagged with its owner automatically (it tells you which word
+  matched, and you can override it). Steps can be re-tagged, deleted,
+  or un-done from the detail screen.
 
 ## Run it
 
@@ -30,7 +34,8 @@ with seed deadlines so it can be demoed offline. Use "Reset demo data"
 on the Board to restore the seeds.
 
 Files: `index.html` (screens), `styles.css`, `app.js` (seed data,
-escalation engine, rendering).
+escalation engine, auto-tagging, rendering), `test.js` (offline
+tests — run `node test.js`).
 
 ## Build window
 

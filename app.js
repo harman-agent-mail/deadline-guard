@@ -45,6 +45,32 @@ function esc(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/* ---- Human-step auto-tagging ----
+   Guess who a step depends on from its wording, so tagging is one tap
+   to confirm instead of a form to fill. Order matters: "pay for chart
+   paper" is money before buy; "teacher signature" is teacher before
+   parent. Returns { owner, matched } — matched is the keyword that
+   fired, shown to the user so the guess is never silent. */
+const OWNER_HINTS = [
+  ["teacher", ["teacher", "ma'am", "maam", "principal", "class teacher",
+               "mentor", "review by", "approval from school"]],
+  ["parent",  ["signature", "sign ", "consent", "parent", "papa", "mummy",
+               "mom", "dad", "guardian", "permission slip", "permission form"]],
+  ["money",   ["fee", "fees", "pay ", "payment", "rupees", "₹", "deposit",
+               "contribution", "ticket money"]],
+  ["buy",     ["buy", "purchase", "materials", "chart paper", "stationery",
+               "printout", "printing", "model kit", "batteries"]],
+];
+function suggestOwner(text) {
+  const t = " " + String(text || "").toLowerCase().trim() + " ";
+  for (const [owner, words] of OWNER_HINTS) {
+    for (const w of words) {
+      if (t.includes(w)) return { owner, matched: w.trim() };
+    }
+  }
+  return { owner: "me", matched: null };
+}
+
 /* ---- Seed data (relative dates, so the demo works on any day) ---- */
 function seedData(now = new Date()) {
   const mk = (title, inDays, steps) => ({
@@ -109,6 +135,36 @@ function deadlineState(deadline, now = new Date()) {
   return { level: worst.state.level, worst, openCount: open.length };
 }
 
+/* Every open step across all deadlines, most dangerous first.
+   The escalation card defaults to the top of this list, but any
+   step can be picked — sometimes the second-most-dangerous step
+   is the one whose human is actually reachable today. */
+function openStepsByDanger(deadlines, now = new Date()) {
+  const rows = [];
+  for (const deadline of deadlines) {
+    for (const step of deadline.steps) {
+      if (!step.done) rows.push({ deadline, step, state: stepState(deadline, step, now) });
+    }
+  }
+  return rows.sort((a, b) => a.state.daysLeft - b.state.daysLeft);
+}
+
+/* Board summary: how many deadlines sit at each danger level,
+   and how many open steps depend on someone other than you. */
+function summaryCounts(deadlines, now = new Date()) {
+  const counts = { miss: 0, urgent: 0, nudge: 0, calm: 0, humanOpen: 0, open: 0 };
+  for (const deadline of deadlines) {
+    counts[deadlineState(deadline, now).level] += 1;
+    for (const step of deadline.steps) {
+      if (!step.done) {
+        counts.open += 1;
+        if (step.owner !== "me") counts.humanOpen += 1;
+      }
+    }
+  }
+  return counts;
+}
+
 function escalationMessage(deadline, step, now = new Date()) {
   const st = stepState(deadline, step, now);
   const when = fmtDate(st.effectiveDue);
@@ -132,6 +188,7 @@ function escalationMessage(deadline, step, now = new Date()) {
 /* ---- State ---- */
 let state = null;
 let selectedId = null;
+let escalationKey = null; // "deadlineId:stepId" picked on the escalation card
 if (typeof document !== "undefined") {
   state = load();
   selectedId = state.deadlines.length ? state.deadlines[0].id : null;
@@ -168,6 +225,15 @@ function countdownText(daysLeft) {
 
 function renderBoard() {
   const now = new Date();
+  const c = summaryCounts(state.deadlines, now);
+  const chip = (level, n, text) =>
+    `<span class="chip chip-${level}"><strong>${n}</strong> ${text}</span>`;
+  $("#board-summary").innerHTML =
+    chip("miss", c.miss, "will miss") +
+    chip("urgent", c.urgent, "urgent") +
+    chip("nudge", c.nudge, "nudge") +
+    chip("calm", c.calm, "calm") +
+    `<span class="chip chip-human"><strong>${c.humanOpen}</strong> of ${c.open} open steps need another human</span>`;
   const sorted = [...state.deadlines]
     .map((d) => ({ d, s: deadlineState(d, now) }))
     .sort((a, b) => {
@@ -177,7 +243,10 @@ function renderBoard() {
     });
   $("#board-list").innerHTML = sorted.length ? sorted.map(({ d, s }) => `
     <button class="card level-${s.level}" data-open="${d.id}">
+      <div class="row between">
       <h3>${esc(d.title)}${levelPill(s.level)}</h3>
+      <button class="ghost danger" id="delete-deadline">Delete deadline</button>
+    </div>
       <div class="meta">Deadline ${fmtDate(d.date)} · ${s.openCount} open step${s.openCount === 1 ? "" : "s"}</div>
       ${s.worst ? `<div class="meta">Most dangerous: ${esc(s.worst.step.title)}
         ${ownerPill(s.worst.step.owner)} — ${countdownText(s.worst.state.daysLeft)}
@@ -213,45 +282,75 @@ function renderDetail() {
             : `Safe by ${fmtDate(st.effectiveDue)} (${countdownText(st.daysLeft)}; ` +
               `${st.lead}-day lead for ${(OWNERS[step.owner] || OWNERS.me).label.toLowerCase()} steps)`}</div>
         </div>
-        ${step.done ? "" : `<button class="primary" data-done="${step.id}">Mark done</button>`}
+        <div class="step-actions">
+          ${step.done
+            ? `<button class="ghost" data-undo="${step.id}">Undo</button>`
+            : `<label class="retag">Owner
+                 <select data-owner="${step.id}">
+                   ${Object.entries(OWNERS).map(([k, v]) =>
+                     `<option value="${k}"${k === step.owner ? " selected" : ""}>${v.label}</option>`).join("")}
+                 </select>
+               </label>
+               <button class="primary" data-done="${step.id}">Mark done</button>`}
+          <button class="ghost danger" data-del-step="${step.id}" aria-label="Delete step">Delete</button>
+        </div>
       </div>`;
     }).join("")}`;
   document.querySelectorAll("[data-done]").forEach((el) =>
     el.addEventListener("click", () => markDone(d.id, el.dataset.done)));
+  document.querySelectorAll("[data-undo]").forEach((el) =>
+    el.addEventListener("click", () => undoDone(d.id, el.dataset.undo)));
+  document.querySelectorAll("[data-owner]").forEach((el) =>
+    el.addEventListener("change", () => retagStep(d.id, el.dataset.owner, el.value)));
+  document.querySelectorAll("[data-del-step]").forEach((el) =>
+    el.addEventListener("click", () => deleteStep(d.id, el.dataset.delStep)));
+  const delBtn = $("#delete-deadline");
+  if (delBtn) delBtn.addEventListener("click", () => deleteDeadline(d.id));
 }
 
 function renderEscalation() {
   const now = new Date();
-  let best = null;
-  for (const d of state.deadlines) {
-    const s = deadlineState(d, now);
-    if (s.worst && (!best || s.worst.state.daysLeft < best.s.worst.state.daysLeft)) {
-      best = { d, s };
-    }
-  }
-  if (!best) {
+  const rows = openStepsByDanger(state.deadlines, now);
+  if (!rows.length) {
     $("#escalation-body").innerHTML =
       `<p class="empty">Nothing to escalate — every step is done. 🎉</p>`;
     return;
   }
-  const { d, s } = best;
-  const msg = escalationMessage(d, s.worst.step, now);
+  const keyOf = (r) => `${r.deadline.id}:${r.step.id}`;
+  const picked = rows.find((r) => keyOf(r) === escalationKey) || rows[0];
+  escalationKey = keyOf(picked);
+  const { deadline: d, step, state: st } = picked;
+  const msg = escalationMessage(d, step, now);
+  const waLink = "https://wa.me/?text=" + encodeURIComponent(msg);
   $("#escalation-body").innerHTML = `
+    <label class="picker">Which step?
+      <select id="escalation-pick">
+        ${rows.map((r) => `<option value="${keyOf(r)}" ${keyOf(r) === escalationKey ? "selected" : ""}>
+          ${LEVELS[r.state.level].label} — ${esc(r.step.title)} (${esc(r.deadline.title)})</option>`).join("")}
+      </select>
+    </label>
     <div class="step">
       <div>
-        <div class="step-title">${esc(s.worst.step.title)} ${ownerPill(s.worst.step.owner)}
-          ${levelPill(s.level)}</div>
+        <div class="step-title">${esc(step.title)} ${ownerPill(step.owner)}
+          ${levelPill(st.level)}</div>
         <div class="meta">For "${esc(d.title)}" · deadline ${fmtDate(d.date)} ·
-          safe by ${fmtDate(s.worst.state.effectiveDue)} (${countdownText(s.worst.state.daysLeft)})</div>
+          safe by ${fmtDate(st.effectiveDue)} (${countdownText(st.daysLeft)})</div>
       </div>
     </div>
     <div class="message" id="escalation-message">${esc(msg)}</div>
-    <button class="primary" id="copy-message">Copy message</button>
-    <span class="hint" id="copy-status"></span>`;
+    <div class="actions">
+      <button class="primary" id="copy-message">Copy message</button>
+      <a class="primary link-btn" href="${waLink}" target="_blank" rel="noopener">Send on WhatsApp</a>
+      <span class="hint" id="copy-status"></span>
+    </div>`;
+  $("#escalation-pick").addEventListener("change", (e) => {
+    escalationKey = e.target.value;
+    renderEscalation();
+  });
   $("#copy-message").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(msg);
-      $("#copy-status").textContent = " Copied — paste it into WhatsApp or wherever.";
+      $("#copy-status").textContent = " Copied — paste it wherever.";
     } catch (e) {
       $("#copy-status").textContent = " Copy blocked by the browser — select the text above instead.";
     }
@@ -280,6 +379,42 @@ function markDone(deadlineId, stepId) {
     by: (OWNERS[step.owner] || OWNERS.me).label, at: new Date().toISOString(),
   });
   save(); renderAll();
+}
+
+function undoDone(deadlineId, stepId) {
+  const d = state.deadlines.find((x) => x.id === deadlineId);
+  const step = d && d.steps.find((x) => x.id === stepId);
+  if (!step || !step.done) return;
+  step.done = false;
+  /* Remove the most recent matching proof entry, keep older history. */
+  const text = `${step.title} — ${d.title}`;
+  for (let i = state.proof.length - 1; i >= 0; i--) {
+    if (state.proof[i].text === text) { state.proof.splice(i, 1); break; }
+  }
+  save(); renderAll();
+}
+
+function retagStep(deadlineId, stepId, owner) {
+  const d = state.deadlines.find((x) => x.id === deadlineId);
+  const step = d && d.steps.find((x) => x.id === stepId);
+  if (!step || !OWNERS[owner]) return;
+  step.owner = owner;
+  save(); renderAll();
+}
+
+function deleteStep(deadlineId, stepId) {
+  const d = state.deadlines.find((x) => x.id === deadlineId);
+  if (!d) return;
+  d.steps = d.steps.filter((s) => s.id !== stepId);
+  save(); renderAll();
+}
+
+function deleteDeadline(deadlineId) {
+  state.deadlines = state.deadlines.filter((x) => x.id !== deadlineId);
+  selectedId = state.deadlines.length ? state.deadlines[0].id : null;
+  save();
+  const boardTab = document.querySelector('[data-screen="board"]');
+  if (boardTab) boardTab.click(); else renderAll();
 }
 
 if (typeof document !== "undefined") {
@@ -318,6 +453,30 @@ $("#add-step-form").addEventListener("submit", (e) => {
   save(); e.target.reset(); renderAll();
 });
 
+/* Auto-tag: as the user types a step, guess its owner and say why.
+   Stops guessing the moment the user picks an owner themselves. */
+function wireAutoTag(inputSel, selectSel, hintSel) {
+  const input = $(inputSel), select = $(selectSel), hint = $(hintSel);
+  if (!input || !select) return;
+  let manual = false;
+  select.addEventListener("change", () => { manual = true; });
+  input.addEventListener("input", () => {
+    if (manual) return;
+    const guess = suggestOwner(input.value);
+    select.value = guess.owner;
+    if (hint) {
+      hint.textContent = guess.matched
+        ? `Auto-tagged ${OWNERS[guess.owner].label} (matched "${guess.matched}") — change it if wrong.`
+        : input.value.trim() ? "Auto-tagged Me — change it if someone else has to do this step." : "";
+    }
+  });
+  input.form && input.form.addEventListener("reset", () => {
+    manual = false; if (hint) hint.textContent = "";
+  });
+}
+wireAutoTag("#add-step", "#add-owner", "#add-owner-hint");
+wireAutoTag("#step-title", "#step-owner", "#step-owner-hint");
+
 $("#reset-demo").addEventListener("click", () => {
   state = seedData();
   selectedId = state.deadlines[0].id;
@@ -330,5 +489,5 @@ renderAll();
 
 /* Exported for the offline smoke test (node); harmless in the browser. */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState, escalationMessage };
+  module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState, escalationMessage, suggestOwner };
 }

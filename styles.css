@@ -95,3 +95,10 @@ button.ghost {
 .empty { color: var(--muted); padding: 1rem 0; }
 footer { max-width: 960px; margin: 0 auto; padding: 0 1.5rem 2rem; color: var(--muted); font-size: 0.9rem; }
 @media (max-width: 600px) { h1 { font-size: 1.45rem; } .topbar, main, .tabs { padding-left: 1rem; padding-right: 1rem; } }
+
+.step-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.retag { display: flex; gap: 0.35rem; align-items: center; font-size: 0.9rem; color: var(--muted); }
+.retag select { padding: 0.35rem 0.5rem; }
+button.danger { color: #fca5a5; }
+button.danger:hover { border-color: var(--red); color: #fecaca; }
+.panel .hint { margin: 0; font-size: 0.9rem; }
