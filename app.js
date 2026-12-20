@@ -243,10 +243,7 @@ function renderBoard() {
     });
   $("#board-list").innerHTML = sorted.length ? sorted.map(({ d, s }) => `
     <button class="card level-${s.level}" data-open="${d.id}">
-      <div class="row between">
       <h3>${esc(d.title)}${levelPill(s.level)}</h3>
-      <button class="ghost danger" id="delete-deadline">Delete deadline</button>
-    </div>
       <div class="meta">Deadline ${fmtDate(d.date)} · ${s.openCount} open step${s.openCount === 1 ? "" : "s"}</div>
       ${s.worst ? `<div class="meta">Most dangerous: ${esc(s.worst.step.title)}
         ${ownerPill(s.worst.step.owner)} — ${countdownText(s.worst.state.daysLeft)}
@@ -269,7 +266,10 @@ function renderDetail() {
   const now = new Date();
   const s = deadlineState(d, now);
   $("#detail-body").innerHTML = `
-    <h3>${esc(d.title)}${levelPill(s.level)}</h3>
+    <div class="row between">
+      <h3>${esc(d.title)}${levelPill(s.level)}</h3>
+      <button class="ghost danger" id="delete-deadline">Delete deadline</button>
+    </div>
     <p class="hint">Deadline ${fmtDate(d.date)} (${daysBetween(now, d.date)} days away).
        Each step shows its own safe date: deadline minus the owner's lead time.</p>
     ${d.steps.map((step) => {
@@ -489,5 +489,6 @@ renderAll();
 
 /* Exported for the offline smoke test (node); harmless in the browser. */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState, escalationMessage, suggestOwner };
+  module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState,
+    escalationMessage, suggestOwner, openStepsByDanger, summaryCounts };
 }
