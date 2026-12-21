@@ -31,6 +31,14 @@
     </div>
     <p class="hint">Red means a step that needs another human is about to block you.
        Human steps are warned days earlier than your own steps.</p>
+    <div class="preview" aria-label="Look-ahead preview">
+      <span>Look ahead:</span>
+      <button class="ghost" data-preview="0">Today</button>
+      <button class="ghost" data-preview="3">+3 days</button>
+      <button class="ghost" data-preview="7">+7 days</button>
+      <span class="hint" id="preview-status" aria-live="polite"></span>
+    </div>
+    <div id="board-summary" class="summary" aria-live="polite"></div>
     <div id="board-list" class="cards"></div>
 
     <form id="add-form" class="panel">
@@ -76,7 +84,7 @@
   <!-- Screen 3: Escalation card -->
   <section id="screen-escalation" class="screen">
     <h2>Escalation card — send this before it's too late</h2>
-    <p class="hint">The most dangerous open step, with a ready-to-send message.</p>
+    <p class="hint">Pick any open step — most dangerous first — and send the ready-made message.</p>
     <div id="escalation-body"></div>
   </section>
 

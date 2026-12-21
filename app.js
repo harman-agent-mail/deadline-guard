@@ -165,6 +165,16 @@ function summaryCounts(deadlines, now = new Date()) {
   return counts;
 }
 
+/* ---- Look-ahead preview ----
+   "What will be urgent next week?" Preview the whole app as of a
+   future date without touching stored data: every screen reads
+   appNow() instead of the real clock, so danger levels, sorting and
+   escalation messages all shift together. Proof-log timestamps stay
+   real — previewing never rewrites history. */
+function previewDate(now, offsetDays) {
+  return new Date(new Date(now).getTime() + offsetDays * DAY_MS);
+}
+
 function escalationMessage(deadline, step, now = new Date()) {
   const st = stepState(deadline, step, now);
   const when = fmtDate(st.effectiveDue);
@@ -189,6 +199,8 @@ function escalationMessage(deadline, step, now = new Date()) {
 let state = null;
 let selectedId = null;
 let escalationKey = null; // "deadlineId:stepId" picked on the escalation card
+let previewOffsetDays = 0; // look-ahead preview; 0 = real today
+function appNow() { return previewDate(new Date(), previewOffsetDays); }
 if (typeof document !== "undefined") {
   state = load();
   selectedId = state.deadlines.length ? state.deadlines[0].id : null;
@@ -223,8 +235,19 @@ function countdownText(daysLeft) {
   return `${daysLeft} days to the safe date`;
 }
 
+function renderPreview() {
+  const el = $("#preview-status");
+  if (!el) return;
+  el.textContent = previewOffsetDays === 0
+    ? `Showing today, ${fmtDate(new Date())}.`
+    : `Previewing as of ${fmtDate(appNow())} (${previewOffsetDays} days ahead) — ` +
+      `danger levels are shifted, your saved data is not.`;
+  document.querySelectorAll("[data-preview]").forEach((b) =>
+    b.classList.toggle("active", Number(b.dataset.preview) === previewOffsetDays));
+}
+
 function renderBoard() {
-  const now = new Date();
+  const now = appNow();
   const c = summaryCounts(state.deadlines, now);
   const chip = (level, n, text) =>
     `<span class="chip chip-${level}"><strong>${n}</strong> ${text}</span>`;
@@ -263,7 +286,7 @@ function renderDetail() {
   const d = selectedDeadline();
   if (!d) { $("#detail-body").innerHTML = `<p class="empty">No deadline selected.</p>`; return; }
   selectedId = d.id;
-  const now = new Date();
+  const now = appNow();
   const s = deadlineState(d, now);
   $("#detail-body").innerHTML = `
     <div class="row between">
@@ -309,7 +332,7 @@ function renderDetail() {
 }
 
 function renderEscalation() {
-  const now = new Date();
+  const now = appNow();
   const rows = openStepsByDanger(state.deadlines, now);
   if (!rows.length) {
     $("#escalation-body").innerHTML =
@@ -367,7 +390,7 @@ function renderProof() {
     : `<p class="empty">Nothing logged yet. Mark a step done and it will be timestamped here.</p>`;
 }
 
-function renderAll() { renderBoard(); renderDetail(); renderEscalation(); renderProof(); }
+function renderAll() { renderPreview(); renderBoard(); renderDetail(); renderEscalation(); renderProof(); }
 
 function markDone(deadlineId, stepId) {
   const d = state.deadlines.find((x) => x.id === deadlineId);
@@ -477,7 +500,14 @@ function wireAutoTag(inputSel, selectSel, hintSel) {
 wireAutoTag("#add-step", "#add-owner", "#add-owner-hint");
 wireAutoTag("#step-title", "#step-owner", "#step-owner-hint");
 
+document.querySelectorAll("[data-preview]").forEach((b) =>
+  b.addEventListener("click", () => {
+    previewOffsetDays = Number(b.dataset.preview) || 0;
+    renderAll();
+  }));
+
 $("#reset-demo").addEventListener("click", () => {
+  previewOffsetDays = 0;
   state = seedData();
   selectedId = state.deadlines[0].id;
   save(); renderAll();
@@ -490,5 +520,5 @@ renderAll();
 /* Exported for the offline smoke test (node); harmless in the browser. */
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState,
-    escalationMessage, suggestOwner, openStepsByDanger, summaryCounts };
+    escalationMessage, suggestOwner, openStepsByDanger, summaryCounts, previewDate };
 }

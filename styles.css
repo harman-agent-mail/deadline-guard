@@ -102,3 +102,15 @@ footer { max-width: 960px; margin: 0 auto; padding: 0 1.5rem 2rem; color: var(--
 button.danger { color: #fca5a5; }
 button.danger:hover { border-color: var(--red); color: #fecaca; }
 .panel .hint { margin: 0; font-size: 0.9rem; }
+.summary { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0 0; }
+.chip { border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.88rem; }
+.chip strong { color: var(--text); }
+.chip-miss { border-color: var(--red); } .chip-urgent { border-color: var(--orange); }
+.chip-nudge { border-color: var(--amber); } .chip-calm { border-color: var(--green); }
+.chip-human { border-color: var(--accent); }
+.picker { display: grid; gap: 0.3rem; font-size: 0.95rem; margin: 0.75rem 0; }
+.actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+a.link-btn { text-decoration: none; display: inline-block; }
+.preview { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; }
+.preview button.active { background: var(--accent); color: #111827; border-color: var(--accent); font-weight: 700; }

@@ -17,10 +17,15 @@ warned days earlier than your own steps — because other people are slow.
 - **Board** — deadlines sorted by danger, not by date. Red means a human
   step is about to block you.
 - **Deadline detail** — steps, owners, and a countdown per step.
-- **Escalation card** — a ready-to-send message ("Papa, signature needed
-  by Thursday"), one tap to copy.
+- **Escalation card** — pick any open step (most dangerous first) and
+  send the ready-made message ("Papa, signature needed by Thursday")
+  by copy or one-tap WhatsApp. The Board also summarises how many
+  deadlines will miss / are urgent, and how many open steps need
+  another human.
 - **Proof log** — tick a step done and it is timestamped. No more
   "I thought you did it."
+- **Look-ahead preview** — jump the board +3 or +7 days to see what
+  turns urgent next week, without changing your saved data.
 - **Auto-tagging** — type "parent signature" or "pay fees" and the step
   is tagged with its owner automatically (it tells you which word
   matched, and you can override it). Steps can be re-tagged, deleted,

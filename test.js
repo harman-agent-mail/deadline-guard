@@ -1,7 +1,8 @@
 "use strict";
 /* Deadline Guard offline tests: node test.js */
 const assert = require("node:assert");
-const { seedData, stepState, deadlineState, escalationMessage, suggestOwner } =
+const { seedData, stepState, deadlineState, escalationMessage, suggestOwner,
+  openStepsByDanger, summaryCounts, previewDate } =
   require("./app.js");
 
 let n = 0;
@@ -37,5 +38,26 @@ assert.ok(stepState(d, teacher, now).daysLeft < stepState(d, mine, now).daysLeft
 const msg = escalationMessage(byTitle["Exam form + fees"],
   byTitle["Exam form + fees"].steps[0], now);
 assert.ok(msg.includes("Pay exam fees") && msg.includes("Exam form + fees")); n++;
+
+/* Escalation picker order + board summary */
+const rows = openStepsByDanger(deadlines, now);
+assert.ok(rows.length > 1 && rows.every((r, i) => i === 0 || rows[i-1].state.daysLeft <= r.state.daysLeft),
+  "open steps sorted most dangerous first"); n++;
+eq(rows[0].deadline.title, "Exam form + fees");
+const counts = summaryCounts(deadlines, now);
+eq(counts.miss + counts.urgent + counts.nudge + counts.calm, deadlines.length);
+assert.ok(counts.humanOpen > 0 && counts.humanOpen <= counts.open, "human steps counted"); n++;
+
+/* Look-ahead preview: same step escalates as the preview date moves,
+   stored data untouched (previewDate is pure) */
+const sci = byTitle["Science fair entry"];
+const sciTeacher = sci.steps.find((s) => s.owner === "teacher");
+eq(stepState(sci, sciTeacher, previewDate(now, 0)).level, "calm");
+eq(stepState(sci, sciTeacher, previewDate(now, 4)).level, "nudge");
+eq(stepState(sci, sciTeacher, previewDate(now, 6)).level, "urgent");
+eq(stepState(sci, sciTeacher, previewDate(now, 8)).level, "miss");
+eq(previewDate(now, 7).getTime() - now.getTime(), 7 * 24 * 60 * 60 * 1000);
+eq(deadlineState(byTitle["Hackathon submission"], previewDate(now, 7)).level,
+  "miss", "preview shifts whole-deadline danger too");
 
 console.log(`PASS ${n}/${n} assertions`);
