@@ -195,6 +195,34 @@ function escalationMessage(deadline, step, now = new Date()) {
     `can't be left to the last day. Thank you!`;
 }
 
+/* ---- Weekly digest ----
+   One message, once a week, instead of five panicked ones: every open
+   step that needs another human and whose safe date is overdue or
+   falls within the next `withinDays`, most dangerous first. Own steps
+   are left out on purpose — this is the message you send your family,
+   not your own to-do list. */
+function weeklyDigest(deadlines, now = new Date(), withinDays = 7) {
+  const rows = openStepsByDanger(deadlines, now)
+    .filter((r) => r.step.owner !== "me" && r.state.daysLeft <= withinDays);
+  if (!rows.length) {
+    return "Weekly Deadline Guard digest: nothing needs another human " +
+      `in the next ${withinDays} days. All clear!`;
+  }
+  const lines = rows.map((r, i) => {
+    const when = r.state.daysLeft < 0
+      ? `safe date was ${fmtDate(r.state.effectiveDue)} (overdue)`
+      : r.state.daysLeft === 0 ? "safe date is today"
+      : `safe by ${fmtDate(r.state.effectiveDue)}`;
+    return `${i + 1}. [${(OWNERS[r.step.owner] || OWNERS.me).label}] ` +
+      `"${r.step.title}" for "${r.deadline.title}" — ${when} ` +
+      `(deadline ${fmtDate(r.deadline.date)}).`;
+  });
+  return `Weekly Deadline Guard digest — ${rows.length} step` +
+    `${rows.length === 1 ? "" : "s"} need another human in the next ` +
+    `${withinDays} days:\n` + lines.join("\n") +
+    "\nThank you — doing these early is what stops a deadline being missed.";
+}
+
 /* ---- State ---- */
 let state = null;
 let selectedId = null;
@@ -380,6 +408,28 @@ function renderEscalation() {
   });
 }
 
+function renderDigest() {
+  const el = $("#digest-body");
+  if (!el) return;
+  const msg = weeklyDigest(state.deadlines, appNow());
+  const waLink = "https://wa.me/?text=" + encodeURIComponent(msg);
+  el.innerHTML = `
+    <div class="message" id="digest-message">${esc(msg)}</div>
+    <div class="actions">
+      <button class="primary" id="copy-digest">Copy weekly digest</button>
+      <a class="primary link-btn" href="${waLink}" target="_blank" rel="noopener">Send digest on WhatsApp</a>
+      <span class="hint" id="copy-digest-status"></span>
+    </div>`;
+  $("#copy-digest").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(msg);
+      $("#copy-digest-status").textContent = " Copied — paste it wherever.";
+    } catch (e) {
+      $("#copy-digest-status").textContent = " Copy blocked by the browser — select the text above instead.";
+    }
+  });
+}
+
 function renderProof() {
   const entries = [...state.proof].sort((a, b) => new Date(b.at) - new Date(a.at));
   $("#proof-list").innerHTML = entries.length ? entries.map((p) => `
@@ -390,7 +440,7 @@ function renderProof() {
     : `<p class="empty">Nothing logged yet. Mark a step done and it will be timestamped here.</p>`;
 }
 
-function renderAll() { renderPreview(); renderBoard(); renderDetail(); renderEscalation(); renderProof(); }
+function renderAll() { renderPreview(); renderBoard(); renderDetail(); renderEscalation(); renderDigest(); renderProof(); }
 
 function markDone(deadlineId, stepId) {
   const d = state.deadlines.find((x) => x.id === deadlineId);
@@ -520,5 +570,6 @@ renderAll();
 /* Exported for the offline smoke test (node); harmless in the browser. */
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState,
-    escalationMessage, suggestOwner, openStepsByDanger, summaryCounts, previewDate };
+    escalationMessage, suggestOwner, openStepsByDanger, summaryCounts, previewDate,
+    weeklyDigest };
 }

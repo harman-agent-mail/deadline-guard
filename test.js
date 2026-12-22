@@ -2,7 +2,7 @@
 /* Deadline Guard offline tests: node test.js */
 const assert = require("node:assert");
 const { seedData, stepState, deadlineState, escalationMessage, suggestOwner,
-  openStepsByDanger, summaryCounts, previewDate } =
+  openStepsByDanger, summaryCounts, previewDate, weeklyDigest } =
   require("./app.js");
 
 let n = 0;
@@ -59,5 +59,21 @@ eq(stepState(sci, sciTeacher, previewDate(now, 8)).level, "miss");
 eq(previewDate(now, 7).getTime() - now.getTime(), 7 * 24 * 60 * 60 * 1000);
 eq(deadlineState(byTitle["Hackathon submission"], previewDate(now, 7)).level,
   "miss", "preview shifts whole-deadline danger too");
+
+/* Weekly digest: human steps only, due within the window, danger order */
+const digest = weeklyDigest(deadlines, now);
+assert.ok(digest.includes("Pay exam fees"), "overdue human step listed"); n++;
+assert.ok(digest.includes("Parent permission confirmed"), "human step due this week listed"); n++;
+assert.ok(!digest.includes("Record 2–3 minute demo video"), "own steps left out"); n++;
+assert.ok(digest.includes("Ask teacher to review project draft"),
+  "teacher safe date exactly 7 days out is included"); n++;
+assert.ok(!digest.includes("Buy chart paper and model materials"),
+  "human step beyond 7-day safe window left out"); n++;
+assert.ok(digest.indexOf("Pay exam fees") < digest.indexOf("Parent permission confirmed"),
+  "most dangerous first"); n++;
+eq(weeklyDigest([], now).includes("All clear"), true, "empty digest says all clear");
+const doneOnly = [{ id: "x", title: "Done thing", date: now.toISOString(),
+  steps: [{ id: "s", title: "Parent signature", owner: "parent", done: true }] }];
+eq(weeklyDigest(doneOnly, now).includes("All clear"), true, "done steps not digested");
 
 console.log(`PASS ${n}/${n} assertions`);

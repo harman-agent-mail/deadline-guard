@@ -86,6 +86,7 @@ button.ghost {
 .message {
   background: var(--panel2); border: 1px dashed var(--accent); border-radius: 12px;
   padding: 1rem 1.25rem; font-size: 1.05rem; margin: 1rem 0;
+  white-space: pre-wrap;
 }
 .proof-entry {
   border-left: 4px solid var(--green); background: var(--panel);

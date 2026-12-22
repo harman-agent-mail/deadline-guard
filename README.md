@@ -22,6 +22,9 @@ warned days earlier than your own steps — because other people are slow.
   by copy or one-tap WhatsApp. The Board also summarises how many
   deadlines will miss / are urgent, and how many open steps need
   another human.
+- **Weekly digest** — one copy/WhatsApp message listing every open step
+  that needs another human in the next 7 days, most dangerous first.
+  Send it once a week instead of five panicked messages.
 - **Proof log** — tick a step done and it is timestamped. No more
   "I thought you did it."
 - **Look-ahead preview** — jump the board +3 or +7 days to see what
