@@ -115,3 +115,6 @@ button.danger:hover { border-color: var(--red); color: #fecaca; }
 a.link-btn { text-decoration: none; display: inline-block; }
 .preview { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; }
 .preview button.active { background: var(--accent); color: #111827; border-color: var(--accent); font-weight: 700; }
+label.ghost { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.9rem; cursor: pointer; }
+label.ghost input[type="file"] { max-width: 13rem; padding: 0.2rem; font-size: 0.85rem; }

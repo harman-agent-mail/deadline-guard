@@ -2,7 +2,8 @@
 /* Deadline Guard offline tests: node test.js */
 const assert = require("node:assert");
 const { seedData, stepState, deadlineState, escalationMessage, suggestOwner,
-  openStepsByDanger, summaryCounts, previewDate, weeklyDigest } =
+  openStepsByDanger, summaryCounts, previewDate, weeklyDigest,
+  exportData, parseImport } =
   require("./app.js");
 
 let n = 0;
@@ -75,5 +76,30 @@ eq(weeklyDigest([], now).includes("All clear"), true, "empty digest says all cle
 const doneOnly = [{ id: "x", title: "Done thing", date: now.toISOString(),
   steps: [{ id: "s", title: "Parent signature", owner: "parent", done: true }] }];
 eq(weeklyDigest(doneOnly, now).includes("All clear"), true, "done steps not digested");
+
+/* Backup export/import: round-trip, rejection, repair */
+const backup = exportData({ deadlines, proof: seedData(now).proof }, now);
+eq(JSON.parse(backup).app, "deadline-guard", "backup names the app");
+const restored = parseImport(backup);
+eq(restored.deadlines.length, deadlines.length, "round-trip keeps deadlines");
+eq(restored.deadlines[0].title, deadlines[0].title);
+eq(restored.deadlines[0].steps.length, deadlines[0].steps.length);
+eq(restored.proof.length, 2, "round-trip keeps proof log");
+for (const bad of ["not json", "{}", '{"app":"other","deadlines":[]}',
+    '{"deadlines":[{"title":"X","date":"nope","steps":[]}]}',
+    '{"deadlines":[{"title":"X","date":"2027-01-01","steps":[{}]}]}']) {
+  assert.throws(() => parseImport(bad), /backup|damaged|different app|JSON/i,
+    "bad backup rejected whole"); n++;
+}
+const repaired = parseImport(JSON.stringify({ deadlines: [
+  { id: "dup", title: " A ", date: "2027-01-01", steps: [
+    { id: "dup", title: "Parent signature", owner: "alien", done: 1 }] },
+  { title: "B", date: "2027-01-02", steps: [] }] }));
+eq(repaired.deadlines[0].title, "A", "titles trimmed");
+eq(repaired.deadlines[0].steps[0].owner, "me", "unknown owner falls back to me");
+eq(repaired.deadlines[0].steps[0].done, true);
+assert.ok(repaired.deadlines[0].id !== repaired.deadlines[0].steps[0].id,
+  "duplicate ids made unique"); n++;
+eq(repaired.proof.length, 0, "missing proof defaults empty");
 
 console.log(`PASS ${n}/${n} assertions`);

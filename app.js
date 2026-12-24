@@ -223,6 +223,62 @@ function weeklyDigest(deadlines, now = new Date(), withinDays = 7) {
     "\nThank you — doing these early is what stops a deadline being missed.";
 }
 
+/* ---- Backup export / import ----
+   Local-first data dies with the browser profile unless it can leave.
+   Export is a versioned JSON file; import validates every field and
+   rejects the whole file on any problem, so a bad backup can never
+   half-overwrite good data. Unknown owners fall back to "me" (the
+   shortest lead) rather than failing the restore. */
+function exportData(data, now = new Date()) {
+  return JSON.stringify({
+    app: "deadline-guard", version: 1, exportedAt: now.toISOString(),
+    deadlines: data.deadlines, proof: data.proof || [],
+  }, null, 2);
+}
+
+function parseImport(text) {
+  let p;
+  try { p = JSON.parse(text); } catch (e) {
+    throw new Error("That file is not valid JSON — pick a Deadline Guard backup (.json).");
+  }
+  if (!p || typeof p !== "object" || !Array.isArray(p.deadlines)) {
+    throw new Error("That file has no deadlines list — pick a Deadline Guard backup.");
+  }
+  if (p.app !== undefined && p.app !== "deadline-guard") {
+    throw new Error("That backup belongs to a different app.");
+  }
+  const seen = new Set();
+  const freshId = (id) => {
+    let v = typeof id === "string" && id ? id : uid();
+    while (seen.has(v)) v = uid();
+    seen.add(v);
+    return v;
+  };
+  const deadlines = p.deadlines.map((d, i) => {
+    if (!d || typeof d.title !== "string" || !d.title.trim() ||
+        !Array.isArray(d.steps) || isNaN(new Date(d.date))) {
+      throw new Error(`Deadline ${i + 1} in that backup is damaged — nothing was imported.`);
+    }
+    return {
+      id: freshId(d.id), title: d.title.trim(),
+      date: new Date(d.date).toISOString(),
+      steps: d.steps.map((s, j) => {
+        if (!s || typeof s.title !== "string" || !s.title.trim()) {
+          throw new Error(`Step ${j + 1} of "${d.title.trim()}" is damaged — nothing was imported.`);
+        }
+        return { id: freshId(s.id), title: s.title.trim(),
+          owner: OWNERS[s.owner] ? s.owner : "me", done: !!s.done };
+      }),
+    };
+  });
+  const proof = (Array.isArray(p.proof) ? p.proof : [])
+    .filter((x) => x && typeof x.text === "string" && !isNaN(new Date(x.at)))
+    .map((x) => ({ id: freshId(x.id), text: x.text,
+      by: typeof x.by === "string" ? x.by : "Me",
+      at: new Date(x.at).toISOString() }));
+  return { deadlines, proof };
+}
+
 /* ---- State ---- */
 let state = null;
 let selectedId = null;
@@ -556,6 +612,41 @@ document.querySelectorAll("[data-preview]").forEach((b) =>
     renderAll();
   }));
 
+/* Backup: export downloads a JSON file; import validates first, asks
+   before replacing, and leaves current data untouched on any error. */
+$("#export-backup").addEventListener("click", () => {
+  const blob = new Blob([exportData(state)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `deadline-guard-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("#backup-status").textContent =
+    ` Exported ${state.deadlines.length} deadlines — keep that file somewhere safe.`;
+});
+$("#import-backup").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ""; // allow re-picking the same file after a fix
+  if (!file) return;
+  try {
+    const restored = parseImport(await file.text());
+    if (!confirm(`Replace your current ${state.deadlines.length} deadlines ` +
+        `with the ${restored.deadlines.length} in this backup?`)) {
+      $("#backup-status").textContent = " Import cancelled — nothing changed.";
+      return;
+    }
+    state = restored;
+    previewOffsetDays = 0;
+    escalationKey = null;
+    selectedId = state.deadlines.length ? state.deadlines[0].id : null;
+    save(); renderAll();
+    $("#backup-status").textContent =
+      ` Imported ${state.deadlines.length} deadlines and ${state.proof.length} proof entries.`;
+  } catch (err) {
+    $("#backup-status").textContent = " " + err.message;
+  }
+});
+
 $("#reset-demo").addEventListener("click", () => {
   previewOffsetDays = 0;
   state = seedData();
@@ -571,5 +662,5 @@ renderAll();
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState,
     escalationMessage, suggestOwner, openStepsByDanger, summaryCounts, previewDate,
-    weeklyDigest };
+    weeklyDigest, exportData, parseImport };
 }

@@ -58,6 +58,20 @@
       <p class="hint" id="add-owner-hint" aria-live="polite"></p>
       <button type="submit" class="primary">Add deadline</button>
     </form>
+
+    <div class="panel">
+      <h3>Backup</h3>
+      <p class="hint">Your data lives only in this browser. Export a backup
+         file before switching phones or clearing browser data, and import
+         it on the new device to restore everything.</p>
+      <div class="actions">
+        <button id="export-backup" class="ghost">Export backup (.json)</button>
+        <label class="ghost">Import backup
+          <input id="import-backup" type="file" accept=".json,application/json">
+        </label>
+        <span class="hint" id="backup-status" aria-live="polite"></span>
+      </div>
+    </div>
   </section>
 
   <!-- Screen 2: Deadline detail -->

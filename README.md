@@ -29,6 +29,10 @@ warned days earlier than your own steps — because other people are slow.
   "I thought you did it."
 - **Look-ahead preview** — jump the board +3 or +7 days to see what
   turns urgent next week, without changing your saved data.
+- **Backup export/import** — download all deadlines + proof log as one
+  JSON file, import it on another device to restore. Import validates
+  the whole file first and asks before replacing anything, so a damaged
+  backup can never half-overwrite good data.
 - **Auto-tagging** — type "parent signature" or "pay fees" and the step
   is tagged with its owner automatically (it tells you which word
   matched, and you can override it). Steps can be re-tagged, deleted,
