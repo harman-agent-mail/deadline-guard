@@ -17,6 +17,8 @@ warned days earlier than your own steps — because other people are slow.
 - **Board** — deadlines sorted by danger, not by date. Red means a human
   step is about to block you.
 - **Deadline detail** — steps, owners, and a countdown per step.
+  Title and date are editable in place (schools move dates; your
+  steps and proof log survive the change).
 - **Escalation card** — pick any open step (most dangerous first) and
   send the ready-made message ("Papa, signature needed by Thursday")
   by copy or one-tap WhatsApp. The Board also summarises how many

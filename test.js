@@ -3,7 +3,7 @@
 const assert = require("node:assert");
 const { seedData, stepState, deadlineState, escalationMessage, suggestOwner,
   openStepsByDanger, summaryCounts, previewDate, weeklyDigest,
-  exportData, parseImport } =
+  exportData, parseImport, editDeadline, dateInputValue } =
   require("./app.js");
 
 let n = 0;
@@ -101,5 +101,17 @@ eq(repaired.deadlines[0].steps[0].done, true);
 assert.ok(repaired.deadlines[0].id !== repaired.deadlines[0].steps[0].id,
   "duplicate ids made unique"); n++;
 eq(repaired.proof.length, 0, "missing proof defaults empty");
+
+/* Editing a deadline: schools move dates, steps must survive */
+const movable = { id: "m", title: "Science fair", date: "2027-01-10T00:00:00.000Z",
+  steps: [{ id: "s1", title: "Buy chart paper", owner: "buy", done: false }] };
+eq(editDeadline(movable, "  Science fair (moved)  ", "2027-01-17"), true, "valid edit accepted");
+eq(movable.title, "Science fair (moved)", "title trimmed + saved");
+eq(dateInputValue(movable.date), "2027-01-17", "date round-trips to the input value");
+eq(movable.steps.length, 1, "steps survive the edit");
+eq(editDeadline(movable, "   ", "2027-01-18"), false, "blank title rejected");
+eq(editDeadline(movable, "X", "2027-02-30"), false, "impossible date rejected");
+eq(editDeadline(movable, "X", "17/01/2027"), false, "wrong format rejected");
+eq(movable.title, "Science fair (moved)", "rejected edits change nothing");
 
 console.log(`PASS ${n}/${n} assertions`);

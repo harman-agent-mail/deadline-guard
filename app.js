@@ -279,6 +279,28 @@ function parseImport(text) {
   return { deadlines, proof };
 }
 
+/* ---- Editing a deadline ----
+   Schools move dates. Fixing a title/date must not mean deleting the
+   deadline and losing its steps. Pure + validated: a blank title or an
+   impossible date (30 Feb) changes nothing and returns false. */
+function dateInputValue(d) {
+  const x = new Date(d);
+  const pad = (v) => String(v).padStart(2, "0");
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+}
+function editDeadline(deadline, title, dateStr) {
+  const clean = String(title || "").trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
+  if (!deadline || !clean || !m) return false;
+  const when = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (when.getFullYear() !== Number(m[1]) ||
+      when.getMonth() !== Number(m[2]) - 1 ||
+      when.getDate() !== Number(m[3])) return false;
+  deadline.title = clean;
+  deadline.date = when.toISOString();
+  return true;
+}
+
 /* ---- State ---- */
 let state = null;
 let selectedId = null;
@@ -379,6 +401,12 @@ function renderDetail() {
     </div>
     <p class="hint">Deadline ${fmtDate(d.date)} (${daysBetween(now, d.date)} days away).
        Each step shows its own safe date: deadline minus the owner's lead time.</p>
+    <div class="row edit-deadline">
+      <label>Title <input id="edit-title" value="${esc(d.title)}"></label>
+      <label>Date <input id="edit-date" type="date" value="${dateInputValue(d.date)}"></label>
+      <button class="ghost" id="save-deadline">Save changes</button>
+      <span class="hint" id="edit-status"></span>
+    </div>
     ${d.steps.map((step) => {
       const st = stepState(d, step, now);
       return `<div class="step ${step.done ? "done" : ""}">
@@ -413,6 +441,15 @@ function renderDetail() {
     el.addEventListener("click", () => deleteStep(d.id, el.dataset.delStep)));
   const delBtn = $("#delete-deadline");
   if (delBtn) delBtn.addEventListener("click", () => deleteDeadline(d.id));
+  const saveBtn = $("#save-deadline");
+  if (saveBtn) saveBtn.addEventListener("click", () => {
+    if (editDeadline(d, $("#edit-title").value, $("#edit-date").value)) {
+      save(); renderAll();
+    } else {
+      $("#edit-status").textContent =
+        " Give it a title and a real date — nothing was changed.";
+    }
+  });
 }
 
 function renderEscalation() {
@@ -662,5 +699,5 @@ renderAll();
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { OWNERS, LEVELS, seedData, stepState, deadlineState,
     escalationMessage, suggestOwner, openStepsByDanger, summaryCounts, previewDate,
-    weeklyDigest, exportData, parseImport };
+    weeklyDigest, exportData, parseImport, editDeadline, dateInputValue };
 }

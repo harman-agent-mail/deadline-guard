@@ -34,6 +34,7 @@ main { max-width: 960px; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
 .screen.active { display: block; }
 .hint { color: var(--muted); }
 .row { display: flex; gap: 1rem; align-items: center; }
+.edit-deadline { flex-wrap: wrap; align-items: end; margin: 0.75rem 0 1rem; }
 .between { justify-content: space-between; }
 .cards { display: grid; gap: 1rem; margin: 1rem 0; }
 .card {
